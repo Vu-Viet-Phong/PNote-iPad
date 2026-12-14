@@ -1,0 +1,45 @@
+name: Build PNote iPad IPA
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode Project
+        run: xcodegen generate
+
+      - name: Build unsigned iPadOS .app
+        run: |
+          xcodebuild \
+            -project PNote.xcodeproj \
+            -scheme PNote \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package unsigned PNote.ipa
+        run: |
+          mkdir -p Payload
+          cp -r build/Build/Products/Release-iphoneos/PNote.app Payload/
+          zip -r -9 PNote.ipa Payload
+          ls -lh PNote.ipa
+
+      - name: Upload PNote.ipa Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PNote-iPad-IPA
+          path: PNote.ipa
