@@ -26,216 +26,263 @@ struct LibraryView: View {
         }
     }
 
+    private var currentTitle: String {
+        if selectedFolder == "__all__" { return "Thư viện Sổ tay" }
+        if selectedFolder == "__starred__" { return "Sổ tay Yêu thích" }
+        return selectedFolder
+    }
+
+    private var targetFolderForNewItem: String {
+        (selectedFolder == "__all__" || selectedFolder == "__starred__") ? "Học tập" : selectedFolder
+    }
+
     var body: some View {
-        if let active = activeNotebook {
-            EditorView(notebook: active) {
-                activeNotebook = nil
+        Group {
+            if let active = activeNotebook {
+                EditorView(notebook: active) {
+                    activeNotebook = nil
+                }
+            } else {
+                librarySplitView
             }
-        } else {
-            NavigationSplitView {
-                List(selection: $selectedFolder) {
-                    Section {
-                        Label("Tất cả sổ tay (\(store.notebooks.count))", systemImage: "books.vertical")
-                            .tag("__all__")
-                        Label("Yêu thích", systemImage: "star.fill")
-                            .foregroundColor(.orange)
-                            .tag("__starred__")
-                    }
+        }
+    }
 
-                    Section {
-                        ForEach(store.customFolders, id: \.self) { folder in
-                            HStack {
-                                Label(folder, systemImage: "folder.fill")
-                                Spacer()
-                                let count = store.notebooks.filter { $0.folder == folder }.count
-                                if count > 0 {
-                                    Text("\(count)").font(.caption).foregroundColor(.secondary)
-                                }
-                            }
-                            .tag(folder)
-                            .swipeActions {
-                                Button(role: .destructive) {
-                                    store.deleteFolder(folder)
-                                    if selectedFolder == folder { selectedFolder = "__all__" }
-                                } label: {
-                                    Label("Xóa", systemImage: "trash")
-                                }
-                            }
-                        }
-                    } header: {
-                        HStack {
-                            Text("Thư mục")
-                            Spacer()
-                            Button {
-                                newFolderName = ""
-                                showAddFolderAlert = true
-                            } label: {
-                                Label("Tạo mới", systemImage: "folder.badge.plus")
-                                    .font(.caption.bold())
-                            }
-                        }
-                    }
-                }
-                .navigationTitle("PNote")
-            } detail: {
-                ScrollView {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 165, maximum: 210), spacing: 20)], spacing: 24) {
-                        // Quick Add Card
-                        Button {
-                            showCreateNotebook = true
-                        } label: {
-                            VStack(spacing: 12) {
-                                Image(systemName: "plus.circle.fill")
-                                    .font(.system(size: 42))
-                                    .foregroundColor(.blue)
-                                Text("Tạo Sổ tay Mới")
-                                    .font(.subheadline.bold())
-                                    .foregroundColor(.primary)
-                            }
-                            .frame(maxWidth: .infinity)
-                            .aspectRatio(0.75, contentMode: .fit)
-                            .background(Color.blue.opacity(0.06))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 18)
-                                    .stroke(Color.blue.opacity(0.45), style: StrokeStyle(lineWidth: 2, dash: [7, 5]))
-                            )
-                            .cornerRadius(18)
-                        }
-
-                        // Notebooks
-                        ForEach(filteredNotebooks) { nb in
-                            let cover = CoverStyle.presets.first { $0.id == nb.coverId } ?? CoverStyle.presets[0]
-                            VStack(alignment: .leading, spacing: 8) {
-                                ZStack(alignment: .topTrailing) {
-                                    LinearGradient(colors: cover.colors, startPoint: .topLeading, endPoint: .bottomTrailing)
-                                        .overlay(alignment: .leading) {
-                                            Rectangle().fill(Color.black.opacity(0.2)).frame(width: 12)
-                                        }
-                                        .overlay {
-                                            VStack(alignment: .leading, spacing: 6) {
-                                                Text(cover.badge)
-                                                    .font(.system(size: 9, weight: .heavy))
-                                                    .padding(.horizontal, 8)
-                                                    .padding(.vertical, 3)
-                                                    .background(Color.indigo.opacity(0.14))
-                                                    .foregroundColor(.indigo)
-                                                    .cornerRadius(20)
-                                                Text(nb.title)
-                                                    .font(.subheadline.bold())
-                                                    .foregroundColor(Color(hex: "#1E293B"))
-                                                    .lineLimit(2)
-                                            }
-                                            .frame(maxWidth: .infinity, alignment: .leading)
-                                            .padding(12)
-                                            .background(Color.white.opacity(0.92))
-                                            .cornerRadius(12)
-                                            .padding(.horizontal, 18)
-                                        }
-                                        .overlay(alignment: .bottomTrailing) {
-                                            Text("\(nb.pages.count) trang")
-                                                .font(.caption2.bold())
-                                                .padding(.horizontal, 8)
-                                                .padding(.vertical, 4)
-                                                .background(Color.black.opacity(0.35))
-                                                .foregroundColor(.white)
-                                                .cornerRadius(12)
-                                                .padding(10)
-                                        }
-                                        .aspectRatio(0.75, contentMode: .fit)
-                                        .cornerRadius(16)
-                                        .shadow(color: .black.opacity(0.14), radius: 8, y: 4)
-
-                                    Button {
-                                        store.toggleStar(nb.id)
-                                    } label: {
-                                        Image(systemName: nb.starred ? "star.fill" : "star")
-                                            .font(.caption.bold())
-                                            .padding(7)
-                                            .background(nb.starred ? Color.orange : Color.black.opacity(0.25))
-                                            .foregroundColor(.white)
-                                            .clipShape(Circle())
-                                    }
-                                    .padding(10)
-                                }
-                                .onTapGesture {
-                                    activeNotebook = nb
-                                }
-                                .contextMenu {
-                                    Button(role: .destructive) {
-                                        store.deleteNotebook(nb.id)
-                                    } label: {
-                                        Label("Xóa sổ tay", systemImage: "trash")
-                                    }
-                                }
-
-                                Text(nb.title)
-                                    .font(.subheadline.bold())
-                                    .lineLimit(1)
-                                Text(nb.folder)
-                                    .font(.caption)
-                                    .foregroundColor(.secondary)
-                            }
-                        }
-                    }
-                    .padding(24)
-                }
-                .background(Color(hex: "#F3F5F9"))
-                .navigationTitle(
-                    selectedFolder == "__all__"
-                        ? "Thư viện Sổ tay"
-                        : selectedFolder == "__starred__"
-                        ? "Sổ tay Yêu thích"
-                        : selectedFolder
-                )
-                .searchable(text: $searchText, prompt: "Tìm sổ tay...")
-                .toolbar {
-                    ToolbarItemGroup(placement: .primaryAction) {
-                        Button {
-                            showPdfImporter = true
-                        } label: {
-                            Label("Nhập PDF", systemImage: "doc.fill.badge.plus")
-                        }
-
-                        Button {
-                            showCreateNotebook = true
-                        } label: {
-                            Label("Tạo sổ mới", systemImage: "plus")
-                        }
-                    }
-                }
-            }
-            .alert("Tạo thư mục mới", isPresented: $showAddFolderAlert) {
-                TextField("Tên thư mục...", text: $newFolderName)
-                Button("Hủy", role: .cancel) {}
-                Button("Tạo") {
-                    store.addFolder(newFolderName)
+    private var librarySplitView: some View {
+        NavigationSplitView {
+            sidebarList
+        } detail: {
+            shelfScrollView
+        }
+        .alert("Tạo thư mục mới", isPresented: $showAddFolderAlert) {
+            TextField("Tên thư mục...", text: $newFolderName)
+            Button("Hủy", role: .cancel) {}
+            Button("Tạo") {
+                store.addFolder(newFolderName)
+                if !newFolderName.trimmingCharacters(in: .whitespaces).isEmpty {
                     selectedFolder = newFolderName
                 }
             }
-            .fileImporter(
-                isPresented: $showPdfImporter,
-                allowedContentTypes: [.pdf],
-                allowsMultipleSelection: false
-            ) { result in
-                if case .success(let urls) = result, let url = urls.first {
-                    let targetFolder = (selectedFolder == "__all__" || selectedFolder == "__starred__")
-                        ? "Học tập"
-                        : selectedFolder
-                    if let imported = store.importPDF(from: url, folder: targetFolder) {
-                        activeNotebook = imported
-                    }
-                }
-            }
-            .sheet(isPresented: $showCreateNotebook) {
-                CreateNotebookSheet(
-                    folders: store.customFolders,
-                    defaultFolder: (selectedFolder == "__all__" || selectedFolder == "__starred__") ? "Học tập" : selectedFolder
-                ) { nb in
-                    store.addNotebook(nb)
-                    activeNotebook = nb
+        }
+        .fileImporter(
+            isPresented: $showPdfImporter,
+            allowedContentTypes: [.pdf],
+            allowsMultipleSelection: false
+        ) { result in
+            if case .success(let urls) = result, let url = urls.first {
+                if let imported = store.importPDF(from: url, folder: targetFolderForNewItem) {
+                    activeNotebook = imported
                 }
             }
         }
+        .sheet(isPresented: $showCreateNotebook) {
+            CreateNotebookSheet(
+                folders: store.customFolders,
+                defaultFolder: targetFolderForNewItem
+            ) { nb in
+                store.addNotebook(nb)
+                activeNotebook = nb
+            }
+        }
+    }
+
+    private var sidebarList: some View {
+        List(selection: $selectedFolder) {
+            Section {
+                Label("Tất cả sổ tay (\(store.notebooks.count))", systemImage: "books.vertical")
+                    .tag("__all__")
+                Label("Yêu thích", systemImage: "star.fill")
+                    .foregroundColor(.orange)
+                    .tag("__starred__")
+            }
+
+            Section {
+                ForEach(store.customFolders, id: \.self) { folder in
+                    folderRow(folder)
+                }
+            } header: {
+                HStack {
+                    Text("Thư mục")
+                    Spacer()
+                    Button {
+                        newFolderName = ""
+                        showAddFolderAlert = true
+                    } label: {
+                        Label("Tạo mới", systemImage: "folder.badge.plus")
+                            .font(.caption.bold())
+                    }
+                }
+            }
+        }
+        .navigationTitle("PNote")
+    }
+
+    private func folderRow(_ folder: String) -> some View {
+        let count = store.notebooks.filter { $0.folder == folder }.count
+        return HStack {
+            Label(folder, systemImage: "folder.fill")
+            Spacer()
+            if count > 0 {
+                Text("\(count)").font(.caption).foregroundColor(.secondary)
+            }
+        }
+        .tag(folder)
+        .swipeActions {
+            Button(role: .destructive) {
+                store.deleteFolder(folder)
+                if selectedFolder == folder { selectedFolder = "__all__" }
+            } label: {
+                Label("Xóa", systemImage: "trash")
+            }
+        }
+    }
+
+    private var shelfScrollView: some View {
+        ScrollView {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 165, maximum: 210), spacing: 20)], spacing: 24) {
+                addNotebookButton
+                ForEach(filteredNotebooks) { nb in
+                    NotebookCardView(
+                        notebook: nb,
+                        onOpen: { activeNotebook = nb },
+                        onToggleStar: { store.toggleStar(nb.id) },
+                        onDelete: { store.deleteNotebook(nb.id) }
+                    )
+                }
+            }
+            .padding(24)
+        }
+        .background(Color(hex: "#F3F5F9"))
+        .navigationTitle(currentTitle)
+        .searchable(text: $searchText, prompt: "Tìm sổ tay...")
+        .toolbar {
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button {
+                    showPdfImporter = true
+                } label: {
+                    Label("Nhập PDF", systemImage: "doc.fill.badge.plus")
+                }
+
+                Button {
+                    showCreateNotebook = true
+                } label: {
+                    Label("Tạo sổ mới", systemImage: "plus")
+                }
+            }
+        }
+    }
+
+    private var addNotebookButton: some View {
+        Button {
+            showCreateNotebook = true
+        } label: {
+            VStack(spacing: 12) {
+                Image(systemName: "plus.circle.fill")
+                    .font(.system(size: 42))
+                    .foregroundColor(.blue)
+                Text("Tạo Sổ tay Mới")
+                    .font(.subheadline.bold())
+                    .foregroundColor(.primary)
+            }
+            .frame(maxWidth: .infinity)
+            .aspectRatio(0.75, contentMode: .fit)
+            .background(Color.blue.opacity(0.06))
+            .overlay(
+                RoundedRectangle(cornerRadius: 18)
+                    .stroke(Color.blue.opacity(0.45), style: StrokeStyle(lineWidth: 2, dash: [7, 5]))
+            )
+            .cornerRadius(18)
+        }
+    }
+}
+
+private struct NotebookCardView: View {
+    let notebook: Notebook
+    let onOpen: () -> Void
+    let onToggleStar: () -> Void
+    let onDelete: () -> Void
+
+    private var cover: CoverStyle {
+        CoverStyle.presets.first { $0.id == notebook.coverId } ?? CoverStyle.presets[0]
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            coverView
+                .onTapGesture(perform: onOpen)
+                .contextMenu {
+                    Button(role: .destructive, action: onDelete) {
+                        Label("Xóa sổ tay", systemImage: "trash")
+                    }
+                }
+
+            Text(notebook.title)
+                .font(.subheadline.bold())
+                .lineLimit(1)
+            Text(notebook.folder)
+                .font(.caption)
+                .foregroundColor(.secondary)
+        }
+    }
+
+    private var coverView: some View {
+        ZStack(alignment: .topTrailing) {
+            LinearGradient(colors: cover.colors, startPoint: .topLeading, endPoint: .bottomTrailing)
+                .overlay(alignment: .leading) {
+                    Rectangle().fill(Color.black.opacity(0.2)).frame(width: 12)
+                }
+                .overlay {
+                    titlePlaque
+                }
+                .overlay(alignment: .bottomTrailing) {
+                    pageBadge
+                }
+                .aspectRatio(0.75, contentMode: .fit)
+                .cornerRadius(16)
+                .shadow(color: .black.opacity(0.14), radius: 8, y: 4)
+
+            Button(action: onToggleStar) {
+                Image(systemName: notebook.starred ? "star.fill" : "star")
+                    .font(.caption.bold())
+                    .padding(7)
+                    .background(notebook.starred ? Color.orange : Color.black.opacity(0.25))
+                    .foregroundColor(.white)
+                    .clipShape(Circle())
+            }
+            .padding(10)
+        }
+    }
+
+    private var titlePlaque: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(cover.badge)
+                .font(.system(size: 9, weight: .heavy))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(Color.indigo.opacity(0.14))
+                .foregroundColor(.indigo)
+                .cornerRadius(20)
+            Text(notebook.title)
+                .font(.subheadline.bold())
+                .foregroundColor(Color(hex: "#1E293B"))
+                .lineLimit(2)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(Color.white.opacity(0.92))
+        .cornerRadius(12)
+        .padding(.horizontal, 18)
+    }
+
+    private var pageBadge: some View {
+        Text("\(notebook.pages.count) trang")
+            .font(.caption2.bold())
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(Color.black.opacity(0.35))
+            .foregroundColor(.white)
+            .cornerRadius(12)
+            .padding(10)
     }
 }
 
