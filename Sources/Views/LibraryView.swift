@@ -3,7 +3,7 @@ import UniformTypeIdentifiers
 
 struct LibraryView: View {
     @EnvironmentObject var store: PNoteStore
-    @State private var selectedFolder: String = "__all__"
+    @State private var selectedFolder: String? = "__all__"
     @State private var searchText: String = ""
     @State private var activeNotebook: Notebook? = nil
 
@@ -13,9 +13,10 @@ struct LibraryView: View {
     @State private var newFolderName = ""
 
     private var filteredNotebooks: [Notebook] {
-        store.notebooks.filter { nb in
-            if selectedFolder == "__starred__" && !nb.starred { return false }
-            if selectedFolder != "__all__" && selectedFolder != "__starred__" && nb.folder != selectedFolder {
+        let activeFolder = selectedFolder ?? "__all__"
+        return store.notebooks.filter { nb in
+            if activeFolder == "__starred__" && !nb.starred { return false }
+            if activeFolder != "__all__" && activeFolder != "__starred__" && nb.folder != activeFolder {
                 return false
             }
             if !searchText.isEmpty {
@@ -27,13 +28,15 @@ struct LibraryView: View {
     }
 
     private var currentTitle: String {
-        if selectedFolder == "__all__" { return "Thư viện Sổ tay" }
-        if selectedFolder == "__starred__" { return "Sổ tay Yêu thích" }
-        return selectedFolder
+        let activeFolder = selectedFolder ?? "__all__"
+        if activeFolder == "__all__" { return "Thư viện Sổ tay" }
+        if activeFolder == "__starred__" { return "Sổ tay Yêu thích" }
+        return activeFolder
     }
 
     private var targetFolderForNewItem: String {
-        (selectedFolder == "__all__" || selectedFolder == "__starred__") ? "Học tập" : selectedFolder
+        let activeFolder = selectedFolder ?? "__all__"
+        return (activeFolder == "__all__" || activeFolder == "__starred__") ? "Học tập" : activeFolder
     }
 
     var body: some View {
